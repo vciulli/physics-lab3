@@ -31,7 +31,7 @@ def data_processing ( files_path : str ,
       tot_time = float(lines[3].split(" ")[-1][:-1])
       tot_events = int(lines[4].split(" ")[-1][:-1])
 
-      data = pd.read_csv ( f"{file_name}.txt", header = 4, delim_whitespace = True )
+      data = pd.read_csv ( f"{file_name}.txt", header = 4, sep='\s+' )
       data = data . drop ( ["Time", "Valido"], axis = 1 )
     
     ##   Multiple data file
@@ -58,7 +58,7 @@ def data_processing ( files_path : str ,
       
       tot_time += float(lines[3].split(" ")[-1][:-1])
       tot_events += int(lines[4].split(" ")[-1][:-1])
-      data . append ( pd.read_csv ( f"{file_name}.txt", header = 4, delim_whitespace = True ) )
+      data . append ( pd.read_csv ( f"{file_name}.txt", header = 4, sep='\s+' ) )
       
        
       for i in range(2, num_files+1):
@@ -69,20 +69,22 @@ def data_processing ( files_path : str ,
         
         tot_time += float(other_lines[3].split(" ")[-1][:-1])
         tot_events += int(other_lines[4].split(" ")[-1][:-1])
-        data . append ( pd.read_csv ( f"{file_name_extra}_{i}.txt", header = 4, delim_whitespace = True ) )
+        data . append ( pd.read_csv ( f"{file_name_extra}_{i}.txt", header = 4, sep='\s+' ) )
 
       data = pd.concat ( data, axis = 0, ignore_index = True )
       data = data . drop ( ["Time", "Valido"], axis = 1 )
 
     ## Data processing
     noise = np.random.normal ( 0.0, tdc_resolution, size = len(data) )
-    theta_0 = np.random.uniform ( -1e-7, 1e-7 )
-    theta_1 = np.random.uniform ( -0.2, 0.2 ) + 1.0
-
-    info . append ( [g, tdc_resolution, theta_0, theta_1] )
+    theta_0 = np.random.uniform ( -0.2, 0.2 ) + 1.0
+    theta_1 = np.random.uniform ( -1e-7, 1e-7 )
+    a = 1/theta_0
+    b = -theta_1/theta_0
+    
+    info . append ( [g, tdc_resolution, theta_0, theta_1, a, b] )
 
     ## New values for TDC
-    data["TDC"] = theta_1 * data["TDC"] + theta_0 + noise
+    data["TDC"] = theta_0 * data["TDC"] + theta_1 + noise
 
     ## Export step
     data.to_csv ( f"{export_dir}/data_{g}.txt", header = data.columns, index = None, sep = " " )
@@ -96,4 +98,4 @@ def data_processing ( files_path : str ,
     with open ( f"{export_dir}/data_{g}.txt", "w" ) as f:
       f.writelines ( lines[:6] + only_data )
 
-  return pd.DataFrame ( info, columns = ["Group", "TDC resolution", "theta_0", "theta_1"] )
+  return pd.DataFrame ( info, columns = ["Group", "TDC resolution", "theta_0", "theta_1", "a", "b"] )
